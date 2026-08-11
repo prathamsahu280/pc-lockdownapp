@@ -286,19 +286,24 @@ Source lives in `firefox-extension/` (Manifest V2).
 | `whatsapp.js` | blocks sending files, locks to one number, blocks re-linking |
 | `canva.js` | hides Share, blocks account switching |
 
-Firefox refuses to force-install an unsigned add-on, so the extension must be **signed by Mozilla** before
-deployment:
+**A ready-to-use signed build is included at [`deploy/guard.xpi`](deploy/guard.xpi)** — you do not need to
+sign anything to deploy this. `publish.ps1` picks it up automatically and the installer copies it to the
+target machine.
 
-1. `deploy/publish.ps1` produces `extension/guard-unsigned.xpi`.
-2. Upload it at [addons.mozilla.org](https://addons.mozilla.org) → your add-on → **Upload New Version** →
-   distribute **"On your own"** (unlisted) → it is signed automatically.
-3. Download the signed file, rename it to **`guard.xpi`**, place it in **`deploy/guard.xpi`**, and re-run
+Firefox refuses to force-install an *unsigned* add-on, so **if you modify anything inside
+`firefox-extension/` you must get your build signed by Mozilla** before it will install:
+
+1. Run `deploy/publish.ps1` — it packages your changes into `extension/guard-unsigned.xpi`.
+2. Upload that at [addons.mozilla.org](https://addons.mozilla.org) → your add-on → **Upload New Version** →
+   distribute **"On your own"** (unlisted) → it is signed automatically, usually within seconds.
+3. Download the signed file, rename it to **`guard.xpi`**, replace **`deploy/guard.xpi`**, and re-run
    `publish.ps1`.
 
-The service then writes Firefox's `distribution/policies.json` pointing at that file, which force-installs
-it and prevents removal. Re-signing is only needed when files inside `firefox-extension/` change.
+Signing is tied to the add-on, not to a machine — a signed `.xpi` works on any PC, so this is a one-time
+step per extension change.
 
-> The signed `guard.xpi` is not committed to this repository — sign your own build as above.
+The service then writes Firefox's `distribution/policies.json` pointing at that file, which force-installs
+the extension and prevents the user from removing or disabling it.
 
 ---
 

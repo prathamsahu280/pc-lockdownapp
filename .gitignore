@@ -49,8 +49,9 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
-# ---- signed extension artifact (sign your own; see README) ----
+# ---- extension packages: ship the SIGNED one, ignore unsigned build output ----
 *.xpi
+!deploy/guard.xpi
 
 # ---- client-facing proposals / brochures ----
 *.pdf
