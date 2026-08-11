@@ -107,6 +107,7 @@ builder.Services.AddSingleton<IEnforcer, FirewallManager>();
 builder.Services.AddSingleton<IEnforcer, RemoteToolBlocker>();
 builder.Services.AddSingleton<IEnforcer, FileProtectionEnforcer>();
 builder.Services.AddSingleton<IEnforcer, BrowserLockEnforcer>();
+builder.Services.AddSingleton<IEnforcer, PrinterEnforcer>();
 builder.Services.AddSingleton<PolicyEngine>();
 builder.Services.AddHostedService<Worker>();
 builder.Services.AddHostedService<IpcServer>();
@@ -128,4 +129,5 @@ static IReadOnlyList<IEnforcer> BuildEnforcers(AppLogger log) => new IEnforcer[]
     new RemoteToolBlocker(log),
     new FileProtectionEnforcer(log),
     new BrowserLockEnforcer(log),
+    new PrinterEnforcer(log),
 };

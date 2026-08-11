@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
 using DesignerLockdown.Common;
+using DesignerLockdown.Service.Native;
 using Microsoft.Extensions.Hosting;
 
 namespace DesignerLockdown.Service;
@@ -68,6 +69,10 @@ public sealed class ProcessGuard : BackgroundService
 
             if (blocked.Contains(name))
             {
+                // Never kill the OWNER's processes - only the restricted user's. Otherwise the admin can't
+                // run Chrome/RDP on their own session either.
+                if (IsOwnerProcess(p)) { p.Dispose(); continue; }
+
                 if (cfg.DryRun)
                 {
                     _log.Info($"[ProcessGuard] would terminate {name} (pid {p.Id})  (dry-run)");
@@ -90,6 +95,18 @@ public sealed class ProcessGuard : BackgroundService
 
             p.Dispose();
         }
+    }
+
+    /// <summary>True if this process belongs to an account in the local Administrators group (the owner).
+    /// Resolved via the process token; on any failure we return false so enforcement still applies.</summary>
+    private static bool IsOwnerProcess(Process p)
+    {
+        try
+        {
+            string? sid = ProcessOwner.GetSid(p);
+            return sid is not null && AdminCheck.SidIsAdministrator(sid);
+        }
+        catch { return false; }
     }
 
     private static string StripExe(string s) =>

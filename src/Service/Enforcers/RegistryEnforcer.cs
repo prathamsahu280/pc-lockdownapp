@@ -65,6 +65,18 @@ public sealed class RegistryEnforcer : IEnforcer
         if (cfg.Printing.BlockAddingPrinters)
             dwords.Add(new(ExplorerPolicies, "NoAddPrinter", 1));
 
+        // Wireless display / Miracast projection.
+        if (cfg.Bluetooth.BlockWirelessDisplayCasting)
+        {
+            dwords.Add(new(@"SOFTWARE\Policies\Microsoft\Windows\Connect", "AllowProjectionToPC", 0));
+            dwords.Add(new(@"SOFTWARE\Policies\Microsoft\Windows\Connect", "RequirePinForPairing", 2));
+        }
+
+        // Adobe Creative Cloud file sync (best-effort: CC honours this per-machine switch; activation and
+        // licensing traffic share hostnames with sync, so it can't be split at the network layer).
+        if (cfg.CloudSync.DisableAdobeCreativeCloudSync)
+            dwords.Add(new(@"SOFTWARE\Policies\Adobe\CreativeCloud", "DisableFileSync", 1));
+
         if (cfg.Network.DisableDoh)
         {
             dwords.Add(new(@"SOFTWARE\Policies\Microsoft\Windows NT\DNSClient", "DoHPolicy", 1)); // 1 = prohibit DoH
@@ -136,8 +148,12 @@ public sealed class RegistryEnforcer : IEnforcer
         try { names = Registry.Users.GetSubKeyNames(); }
         catch { yield break; }
 
+        // Skip accounts in the local Administrators group: those belong to the OWNER. Without this the owner
+        // also loses Task Manager, gets forced through the proxy and has touchpad gestures disabled.
         foreach (var n in names)
-            if (n.StartsWith("S-1-5-21-", StringComparison.Ordinal) && !n.EndsWith("_Classes", StringComparison.OrdinalIgnoreCase))
+            if (n.StartsWith("S-1-5-21-", StringComparison.Ordinal) &&
+                !n.EndsWith("_Classes", StringComparison.OrdinalIgnoreCase) &&
+                !AdminCheck.SidIsAdministrator(n))
                 yield return n;
     }
 

@@ -291,6 +291,8 @@
                                 <TextBlock Text="Login" Style="{StaticResource H2}" Margin="0,16,0,10"/>
                                 <CheckBox x:Name="LoginEnabledChk" Content="Require login gate"/>
                                 <CheckBox x:Name="TaskMgrChk" Content="Disable Task Manager"/>
+                                <TextBlock Text="Auto-lock after idle (minutes, 0 = never)" Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,10,0,4"/>
+                                <TextBox x:Name="AutoLockBox" Width="80" HorizontalAlignment="Left"/>
                             </StackPanel>
                         </Grid>
                     </ScrollViewer>

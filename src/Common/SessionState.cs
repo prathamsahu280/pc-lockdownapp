@@ -39,6 +39,12 @@ public static class SessionState
         catch { /* non-fatal: worst case the guardian relaunches once more */ }
     }
 
+    /// <summary>Forget that a session authenticated, so the gate is shown again (used by auto-lock on idle).</summary>
+    public static void ClearUnlocked(uint sessionId)
+    {
+        try { File.Delete(MarkerPath(sessionId)); } catch { }
+    }
+
     /// <summary>True if the session already authenticated during the current boot.</summary>
     public static bool IsUnlocked(uint sessionId)
     {

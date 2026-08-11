@@ -84,12 +84,33 @@ public sealed class AllowlistProxy : BackgroundService
 
     private async Task AcceptLoopAsync(TcpListener listener, CancellationToken ct)
     {
+        int consecutiveFailures = 0;
         while (!ct.IsCancellationRequested)
         {
             TcpClient client;
-            try { client = await listener.AcceptTcpClientAsync(ct); }
+            try
+            {
+                client = await listener.AcceptTcpClientAsync(ct);
+                consecutiveFailures = 0;
+            }
             catch (OperationCanceledException) { break; }
-            catch (Exception) { break; }
+            catch (ObjectDisposedException) { break; }   // listener stopped on purpose
+            catch (Exception ex)
+            {
+                // A transient accept error must NOT kill the proxy for the rest of the process — in
+                // whitelist mode that silently costs the machine all internet while still looking healthy.
+                // Log, back off briefly, and keep serving; only give up (and force a rebind) if it persists.
+                if (++consecutiveFailures >= 10)
+                {
+                    _log.Error($"[Proxy] accept loop failing repeatedly, forcing rebind: {ex.Message}", null);
+                    _listener = null;      // supervisor (ExecuteAsync) recreates the listener within ~3s
+                    _boundPort = -1;
+                    break;
+                }
+                _log.Warn($"[Proxy] transient accept error ({consecutiveFailures}/10): {ex.Message}");
+                try { await Task.Delay(250, ct); } catch { break; }
+                continue;
+            }
             _ = HandleClientAsync(client, ct);
         }
     }

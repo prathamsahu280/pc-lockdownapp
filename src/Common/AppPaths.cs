@@ -46,7 +46,11 @@ public static class AppPaths
     /// <summary>Create the directory tree with hardened ACLs. Safe to call repeatedly. Needs admin/SYSTEM.</summary>
     public static void EnsureLayout()
     {
-        CreateSecured(ConfigDir, usersCanRead: true);
+        // policy.json holds the PBKDF2 hashes for every login, the owner-console password and the master
+        // password. If the restricted user can read it they can copy it and brute-force offline at leisure,
+        // so the config directory is SYSTEM+Admins only. The Login Gate no longer needs to read it - it asks
+        // the service over the gate pipe instead (see GateIpcServer).
+        CreateSecured(ConfigDir, usersCanRead: false);
         CreateSecured(LogsDir, usersCanRead: true);
         CreateSecured(SecretsDir, usersCanRead: false);
         // Runtime holds the per-session "unlocked" markers. It must be READ-ONLY to the standard user:

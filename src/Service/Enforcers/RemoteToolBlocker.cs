@@ -24,15 +24,26 @@ public sealed class RemoteToolBlocker : IEnforcer
 
     public int Reconcile(PolicyConfig cfg, bool dryRun)
     {
-        if (!cfg.RemoteTools.BlockRemoteControlApps) return 0;
-
         var allowed = new HashSet<string>(cfg.RemoteTools.AllowedBinaries, StringComparer.OrdinalIgnoreCase);
-        var blocked = cfg.RemoteTools.BlockedBinaries
-            .Where(b => !allowed.Contains(b) && !allowed.Contains(StripExe(b)))
-            .Select(b => b.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? b : b + ".exe")
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var blocked = new List<string>();
 
+        if (cfg.RemoteTools.BlockRemoteControlApps)
+        {
+            blocked.AddRange(cfg.RemoteTools.BlockedBinaries
+                .Where(b => !allowed.Contains(b) && !allowed.Contains(StripExe(b)))
+                .Select(b => b.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? b : b + ".exe"));
+        }
+
+        // Bluetooth "Send/Receive a file" runs through fsquirt.exe — blocking it kills the OBEX file-transfer
+        // path while leaving paired devices (mouse, keyboard, audio, printer) working normally.
+        if (cfg.Bluetooth.BlockFileTransfer)
+            blocked.Add("fsquirt.exe");
+
+        // The "Connect"/wireless-display UI, so the screen can't be cast to another device.
+        if (cfg.Bluetooth.BlockWirelessDisplayCasting)
+            blocked.Add("Miracast.exe");
+
+        blocked = blocked.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (blocked.Count == 0) return 0;
 
         int changes = 0;

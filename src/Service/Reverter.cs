@@ -2,6 +2,7 @@ using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using DesignerLockdown.Common;
+using DesignerLockdown.Service.Enforcers;
 using DesignerLockdown.Service.Native;
 using Microsoft.Win32;
 
@@ -49,26 +50,64 @@ public static class Reverter
             if (!File.Exists(AppPaths.ConfigFile)) return 0;
             var cfg = PolicyConfig.FromJson(File.ReadAllText(AppPaths.ConfigFile));
             var p = cfg.Protection;
-            if (string.IsNullOrWhiteSpace(p.DesignerAccount) || p.ProtectedFolders.Count == 0) return 0;
+            if (string.IsNullOrWhiteSpace(p.DesignerAccount)) return 0;
 
             SecurityIdentifier sid;
             try { sid = (SecurityIdentifier)new NTAccount(p.DesignerAccount).Translate(typeof(SecurityIdentifier)); }
             catch { return 0; }
 
-            foreach (var folder in p.ProtectedFolders)
+            // Use the SAME set the enforcer protected. Previously this only walked the explicit list, so with
+            // "Protect all drives" (explicit list empty) NOTHING was reverted and the user was left permanently
+            // unable to delete their own files after the app was removed.
+            var folders = FileProtectionEnforcer.ComputeProtectedFolders(p);
+            foreach (var folder in folders)
             {
                 try
                 {
                     if (!Directory.Exists(folder)) continue;
                     var di = new DirectoryInfo(folder);
+
+                    // Remove ONLY our deny-delete ACE, never PurgeAccessRules(sid) — that would also strip
+                    // legitimate permissions the user has on their own folders.
                     var sec = di.GetAccessControl(AccessControlSections.Access);
-                    sec.PurgeAccessRules(sid);   // drop our deny-delete ACEs for the designer
+                    bool changed = false;
+                    foreach (FileSystemAccessRule rule in sec.GetAccessRules(true, false, typeof(SecurityIdentifier)))
+                    {
+                        if (rule.AccessControlType != AccessControlType.Deny) continue;
+                        if (!sid.Equals(rule.IdentityReference)) continue;
+                        if ((rule.FileSystemRights & (FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles)) == 0) continue;
+                        sec.RemoveAccessRuleSpecific(rule);
+                        changed = true;
+                    }
+                    if (!changed) continue;
+
                     di.SetAccessControl(sec);
                     n++;
                     log.Info($"[Revert] cleared deny-delete on {folder}");
                 }
                 catch (Exception ex) { log.Warn($"[Revert] file-protection revert failed on {folder}: {ex.Message}"); }
             }
+
+            // Also drop the audit (SACL) entries we added, and turn our auditpol subcategory back off.
+            foreach (var folder in folders)
+            {
+                try
+                {
+                    if (!Directory.Exists(folder)) continue;
+                    var di = new DirectoryInfo(folder);
+                    var asec = di.GetAccessControl(AccessControlSections.Audit);
+                    bool changed = false;
+                    foreach (FileSystemAuditRule ar in asec.GetAuditRules(true, false, typeof(SecurityIdentifier)))
+                    {
+                        if (!sid.Equals(ar.IdentityReference)) continue;
+                        asec.RemoveAuditRule(ar);
+                        changed = true;
+                    }
+                    if (changed) { di.SetAccessControl(asec); log.Info($"[Revert] cleared audit rules on {folder}"); }
+                }
+                catch { /* auditing may not have been applied here */ }
+            }
+            try { Proc.Run("auditpol", "/set /subcategory:\"File System\" /failure:disable"); } catch { }
         }
         catch (Exception ex) { log.Warn($"[Revert] file-protection revert error: {ex.Message}"); }
         return n;

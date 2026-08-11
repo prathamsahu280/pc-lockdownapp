@@ -94,6 +94,7 @@ public partial class MainWindow : Window
 
         LoginEnabledChk.IsChecked = _cfg.Login.Enabled;
         TaskMgrChk.IsChecked = _cfg.Login.DisableTaskManager;
+        AutoLockBox.Text = _cfg.Login.AutoLockMinutes.ToString();
         UpdateRecoveryStatus();
 
         BlockDeletionChk.IsChecked = _cfg.Protection.BlockDeletion;
@@ -163,6 +164,8 @@ public partial class MainWindow : Window
 
         _cfg.Login.Enabled = LoginEnabledChk.IsChecked == true;
         _cfg.Login.DisableTaskManager = TaskMgrChk.IsChecked == true;
+        if (int.TryParse(AutoLockBox.Text.Trim(), out int idleMin) && idleMin >= 0)
+            _cfg.Login.AutoLockMinutes = idleMin;
 
         _cfg.Protection.BlockDeletion = BlockDeletionChk.IsChecked == true;
         _cfg.Protection.LogOnly = LogOnlyChk.IsChecked == true;

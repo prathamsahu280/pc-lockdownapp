@@ -84,25 +84,15 @@ public partial class MainWindow : Window
 
         try
         {
-            // 1) Normal login: email + password against the allowlist.
-            var match = email.Length > 0 ? PasswordHasher.Match(_cfg.Login.AuthorizedAccounts, email, password) : null;
-            if (match is not null)
-            {
-                LogLocal($"login SUCCESS for '{match.Email}'");
-                await SucceedAsync(match.Email, password);
-                return;
-            }
+            UnlockButton.IsEnabled = false;
 
-            // 2) Break-glass: the owner-set master/recovery password unlocks regardless of the email field,
-            //    so the owner can get in even if the designer's own password is forgotten.
-            var rec = _cfg.Login.RecoveryPassword;
-            if (rec is { IsSet: true } && PasswordHasher.VerifyPassword(rec.PasswordHash, rec.Salt, rec.Iterations, password))
-            {
-                LogLocal("login SUCCESS via master (recovery) password");
-                await SucceedAsync(email, password);
-                return;
-            }
+            // The SYSTEM service verifies the password (against the allowlist OR the master password) and
+            // records the unlock. The gate never sees a password hash, which is what lets the config file
+            // stay unreadable to the restricted user - so it can't be copied and cracked offline.
+            bool ok = await SucceedAsync(email, password);
+            if (ok) return;
 
+            UnlockButton.IsEnabled = true;
             LogLocal($"login FAILURE for '{email}'");
             ShowError("That email and password isn't authorised on this machine.");
             PasswordBox.Clear();
@@ -121,13 +111,20 @@ public partial class MainWindow : Window
 
     private async Task EmergencyDisableAsync(string password)
     {
-        // Only the owner (master password) or an authorised account may trigger this — the designer can't.
-        bool ok = _cfg.Login.AuthorizedAccounts.Any(a => PasswordHasher.Verify(a, password));
-        var rec = _cfg.Login.RecoveryPassword;
-        if (!ok && rec is { IsSet: true })
-            ok = PasswordHasher.VerifyPassword(rec.PasswordHash, rec.Salt, rec.Iterations, password);
+        // The service verifies this (owner/master password only, never the designer's) and, if valid, turns
+        // enforcement off and reverts. Bounded so it can't hang; if the service can't be reached we still let
+        // the owner through, because at that point nothing is enforcing the lock anyway.
+        bool accepted;
+        try
+        {
+            var notice = new UnlockNotice { SessionId = (uint)Process.GetCurrentProcess().SessionId, Email = "", Password = password };
+            var send = IpcClient.SendAsync(IpcRequest.Make(IpcCommands.EmergencyDisable, notice), AppPaths.GatePipeName, 3000);
+            var done = await Task.WhenAny(send, Task.Delay(3500));
+            accepted = done != send || send.Result?.Ok == true;
+        }
+        catch { accepted = true; }
 
-        if (!ok)
+        if (!accepted)
         {
             LogLocal("emergency disable REJECTED (wrong password)");
             ShowError("Wrong password — protection was NOT turned off.");
@@ -140,40 +137,49 @@ public partial class MainWindow : Window
         _unlocking = true;
         _unlocked = true;
         _kb.Dispose();
-
-        // Ask the SYSTEM service to disable enforcement + revert (bounded; we exit even if it doesn't answer).
-        try
-        {
-            var notice = new UnlockNotice { SessionId = (uint)Process.GetCurrentProcess().SessionId, Email = "", Password = password };
-            var send = IpcClient.SendAsync(IpcRequest.Make(IpcCommands.EmergencyDisable, notice), AppPaths.GatePipeName, 3000);
-            await Task.WhenAny(send, Task.Delay(3500));
-        }
-        catch { }
-
         Unlocked?.Invoke();
         Close();
     }
 
-    private async Task SucceedAsync(string email, string password)
+    /// <summary>Ask the service to verify the credentials and mark the session unlocked. Returns true if the
+    /// login was accepted. Hard-capped so it can never hang the UI (an earlier version blocked on the IPC and
+    /// deadlocked the gate).</summary>
+    private async Task<bool> SucceedAsync(string email, string password)
     {
-        // The password already verified locally, so unlock is committed NOW. Everything below is best-effort
-        // and MUST NOT be able to block/hang the UI (an earlier version blocked on the IPC and deadlocked the
-        // gate). We await with a hard time cap and then unlock no matter what.
-        _unlocking = true;
-        _unlocked = true;
-        _kb.Dispose();          // release the keyboard hook now that we're unlocking
-
+        bool accepted;
         try
         {
             var notice = new UnlockNotice { SessionId = (uint)Process.GetCurrentProcess().SessionId, Email = email, Password = password };
             var send = IpcClient.SendAsync(IpcRequest.Make(IpcCommands.NotifyUnlock, notice), AppPaths.GatePipeName, 2500);
-            // Never wait longer than 3s for the service, whatever it does — then continue regardless.
-            await Task.WhenAny(send, Task.Delay(3000));
-        }
-        catch { /* service unreachable is fine — there's then no guardian to relock us either */ }
+            var done = await Task.WhenAny(send, Task.Delay(3000));
 
+            if (done == send && send.Result is { } resp)
+            {
+                accepted = resp.Ok;
+            }
+            else
+            {
+                // Service unreachable/slow. It is the service that would re-lock us, and a standard user
+                // cannot stop it, so failing open here can't be abused - and it guarantees no lockout.
+                LogLocal("service did not answer - unlocking (nothing left to enforce the lock)");
+                accepted = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            LogLocal($"unlock IPC error: {ex.Message} - unlocking");
+            accepted = true;
+        }
+
+        if (!accepted) return false;
+
+        LogLocal($"login SUCCESS for '{email}'");
+        _unlocking = true;
+        _unlocked = true;
+        _kb.Dispose();          // release the keyboard hook now that we're unlocking
         Unlocked?.Invoke();
         Close();
+        return true;
     }
 
     private void ShowError(string message)

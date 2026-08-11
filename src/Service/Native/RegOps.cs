@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using DesignerLockdown.Common;
 using Microsoft.Win32;
 
 namespace DesignerLockdown.Service.Native;
@@ -16,7 +17,8 @@ public static class RegOps
 
         foreach (var n in names)
             if (n.StartsWith("S-1-5-21-", StringComparison.Ordinal) &&
-                !n.EndsWith("_Classes", StringComparison.OrdinalIgnoreCase))
+                !n.EndsWith("_Classes", StringComparison.OrdinalIgnoreCase) &&
+                !AdminCheck.SidIsAdministrator(n))   // never restrict the OWNER's own account
                 yield return n;
     }
 

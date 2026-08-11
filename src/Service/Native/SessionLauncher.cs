@@ -39,6 +39,49 @@ public static class SessionLauncher
         finally { if (token != IntPtr.Zero) CloseHandle(token); }
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WTSINFO
+    {
+        public int State;
+        public int SessionId;
+        public int IncomingBytes, OutgoingBytes, IncomingFrames, OutgoingFrames;
+        public int IncomingCompressedBytes, OutgoingCompressedBytes;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 33)] public string WinStationName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 21)] public string Domain;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 21)] public string UserName;
+        public long ConnectTime, DisconnectTime, LastInputTime, LogonTime, CurrentTime;
+    }
+
+    [DllImport("wtsapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool WTSQuerySessionInformation(IntPtr server, uint sessionId, int infoClass,
+        out IntPtr buffer, out int bytesReturned);
+
+    [DllImport("wtsapi32.dll")]
+    private static extern void WTSFreeMemory(IntPtr memory);
+
+    /// <summary>
+    /// Minutes since the user last touched the keyboard/mouse in this session, or null if unavailable.
+    /// Lets the service re-lock an unattended machine without anything running in the user's session.
+    /// </summary>
+    public static double? GetSessionIdleMinutes(uint sessionId)
+    {
+        IntPtr buf = IntPtr.Zero;
+        try
+        {
+            const int WTSSessionInfo = 24;
+            if (!WTSQuerySessionInformation(IntPtr.Zero, sessionId, WTSSessionInfo, out buf, out int len)) return null;
+            if (len < Marshal.SizeOf<WTSINFO>()) return null;
+
+            var info = Marshal.PtrToStructure<WTSINFO>(buf);
+            if (info.LastInputTime <= 0 || info.CurrentTime <= 0) return null;
+
+            double minutes = (info.CurrentTime - info.LastInputTime) / (double)TimeSpan.TicksPerMinute;
+            return minutes >= 0 ? minutes : null;
+        }
+        catch { return null; }
+        finally { if (buf != IntPtr.Zero) WTSFreeMemory(buf); }
+    }
+
     /// <summary>Launch <paramref name="exePath"/> as the interactive user in <paramref name="sessionId"/>.</summary>
     public static bool LaunchAsSessionUser(uint sessionId, string exePath, out string error)
     {

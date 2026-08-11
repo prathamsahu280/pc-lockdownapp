@@ -79,6 +79,7 @@ public sealed class GateIpcServer : BackgroundService
             {
                 IpcCommands.NotifyUnlock => HandleUnlock(req.Payload<UnlockNotice>()),
                 IpcCommands.EmergencyDisable => HandleEmergencyDisable(req.Payload<UnlockNotice>()),
+                IpcCommands.GetGateStatus => HandleGateStatus(),
                 _ => IpcResponse.Fail("unsupported"),
             };
         }
@@ -117,6 +118,15 @@ public sealed class GateIpcServer : BackgroundService
         SessionState.MarkUnlocked(notice.SessionId);
         _log.Info($"[GateIpc] session {notice.SessionId} recorded as unlocked");
         return IpcResponse.Success();
+    }
+
+    /// <summary>Tells the gate whether to lock, without handing out any secrets — so the config file that
+    /// holds the password hashes can stay unreadable to the restricted user.</summary>
+    private IpcResponse HandleGateStatus()
+    {
+        var cfg = _store.Current;
+        bool lockRequired = cfg.Enforcement && cfg.Login.Enabled && cfg.Login.AuthorizedAccounts.Count > 0;
+        return IpcResponse.Success(new GateStatusInfo { LockRequired = lockRequired });
     }
 
     /// <summary>Owner kill-switch (T+H+O then owner/master password): turn enforcement OFF and revert, so a

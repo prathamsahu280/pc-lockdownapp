@@ -51,9 +51,15 @@ public sealed class FirewallManager : IEnforcer
             _log.Info($"[Firewall] set all profiles: block inbound + block outbound{(dryRun ? "  (dry-run)" : "")}");
             _defaultPolicyLogged = true;
             changes++;
+            if (!dryRun)
+                Proc.Run("netsh", "advfirewall set allprofiles firewallpolicy blockinbound,blockoutbound");
         }
-        if (!dryRun)
+        else if (!dryRun && (_cycle % 15) == 0)
+        {
+            // Re-assert periodically (not every ~20s cycle) so drift is still corrected without shelling
+            // out to netsh constantly.
             Proc.Run("netsh", "advfirewall set allprofiles firewallpolicy blockinbound,blockoutbound");
+        }
 
         // 2. Allow the ONE controlled web path out.
         string self = Environment.ProcessPath ?? "";

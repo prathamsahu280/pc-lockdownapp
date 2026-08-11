@@ -51,7 +51,21 @@ public sealed class GateGuardian : BackgroundService
             return;                                   // owner/admin session - never gate
 
         if (SessionState.IsUnlocked(session))
+        {
+            // Auto-lock: if the machine has been left unattended for the configured number of minutes,
+            // forget the unlock so the gate comes back on the next tick.
+            int idleLimit = cfg.Login.AutoLockMinutes;
+            if (idleLimit > 0 &&
+                SessionLauncher.GetSessionIdleMinutes(session) is { } idle && idle >= idleLimit)
+            {
+                _log.Info($"[GateGuardian] session {session} idle {idle:F0} min (limit {idleLimit}) - re-locking");
+                SessionState.ClearUnlocked(session);
+                JsonlLog.Append(AppPaths.AuditLog, AuditEvent.Create(AuditKind.PolicyApplied,
+                    $"auto-locked idle session after {idle:F0} minutes"));
+                return;   // next tick sees it as locked and relaunches the gate
+            }
             return;                                   // designer already signed in this boot
+        }
 
         if (GateRunningInSession(session))
             return;                                   // gate is up and waiting

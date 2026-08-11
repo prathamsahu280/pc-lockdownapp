@@ -20,6 +20,14 @@ public static class IpcCommands
     public const string GetRecentPrints = "get-prints";   // payload: { count }
     public const string NotifyUnlock = "notify-unlock";   // payload: UnlockNotice (gate pipe only)
     public const string EmergencyDisable = "emergency-disable"; // payload: UnlockNotice; owner kill-switch (gate pipe)
+    public const string GetGateStatus = "gate-status";    // gate pipe: "should I lock?" - no secrets returned
+}
+
+/// <summary>What the Login Gate needs to know, WITHOUT ever seeing a password hash. Returned over the gate
+/// pipe so the config file (which holds the hashes) can stay unreadable to the restricted user.</summary>
+public sealed class GateStatusInfo
+{
+    public bool LockRequired { get; set; }
 }
 
 /// <summary>Sent by the Login Gate (over the gate pipe) after the user authenticates, asking the SYSTEM

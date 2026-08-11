@@ -16,7 +16,7 @@ public sealed class KeyboardBlocker : IDisposable
     private const int WH_KEYBOARD_LL = 13;
     private const int WM_KEYDOWN = 0x0100, WM_SYSKEYDOWN = 0x0104;
     private const int VK_LWIN = 0x5B, VK_RWIN = 0x5C, VK_TAB = 0x09, VK_ESCAPE = 0x1B, VK_F4 = 0x73;
-    private const int VK_CONTROL = 0x11, VK_MENU = 0x12;
+    private const int VK_CONTROL = 0x11, VK_MENU = 0x12, VK_SHIFT = 0x10;
     private const int VK_T = 0x54, VK_H = 0x48, VK_O = 0x4F;   // the T+H+O emergency kill-switch chord
 
     private readonly LowLevelKeyboardProc _proc;   // kept alive so the GC can't collect the delegate
@@ -57,10 +57,13 @@ public sealed class KeyboardBlocker : IDisposable
             bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
             bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
 
+            bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+
             bool block =
                 vk == VK_LWIN || vk == VK_RWIN ||                          // any Win-key combo (Task View, new desktop, Start)
                 (alt && (vk == VK_TAB || vk == VK_F4 || vk == VK_ESCAPE)) || // Alt+Tab / Alt+F4 / Alt+Esc
-                (ctrl && vk == VK_ESCAPE);                                 // Ctrl+Esc (Start)
+                (ctrl && vk == VK_ESCAPE) ||                               // Ctrl+Esc (Start)
+                (ctrl && shift && vk == VK_ESCAPE);                        // Ctrl+Shift+Esc (Task Manager)
 
             if (block) return (IntPtr)1;   // swallow the key
         }

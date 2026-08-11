@@ -3,6 +3,7 @@ using System.Security.Principal;
 using System.Threading;
 using System.Windows;
 using DesignerLockdown.Common;
+using DesignerLockdown.Common.Ipc;
 
 namespace DesignerLockdown.LoginGate;
 
@@ -36,7 +37,13 @@ public partial class App : Application
 
         // Only lock when enforcement is on, the gate is enabled, and at least one account exists.
         // Otherwise (e.g. dev box, break-glass, or not yet configured) do NOT trap the machine.
-        bool lockRequired = cfg.Enforcement && cfg.Login.Enabled && cfg.Login.AuthorizedAccounts.Count > 0;
+        //
+        // We ask the SERVICE rather than reading the config, because the config file holds the password
+        // hashes and is therefore not readable by the restricted user. If the service can't be reached we
+        // fall back to whatever the (possibly unreadable) config said — which yields "don't lock", the
+        // safe direction: a standard user can't stop the service, so they can't force this path.
+        bool lockRequired = AskServiceLockRequired()
+                            ?? (cfg.Enforcement && cfg.Login.Enabled && cfg.Login.AuthorizedAccounts.Count > 0);
 
         if (!lockRequired)
         {
@@ -59,6 +66,20 @@ public partial class App : Application
     // Recognises the owner whether or not their process is elevated (a non-elevated admin's token reports the
     // Administrators SID as deny-only, which the naive IsInRole check missed — and that locked the owner out).
     private static bool IsCurrentUserAdmin() => AdminCheck.CurrentUserIsAdministrator();
+
+    /// <summary>Ask the service whether this session must be locked. Null if it can't be reached.</summary>
+    private static bool? AskServiceLockRequired()
+    {
+        try
+        {
+            var task = IpcClient.SendAsync(IpcRequest.Make(IpcCommands.GetGateStatus), AppPaths.GatePipeName, 2500);
+            if (!task.Wait(TimeSpan.FromSeconds(3))) return null;
+            var r = task.Result;
+            if (r.Ok && r.Payload<GateStatusInfo>() is { } info) return info.LockRequired;
+        }
+        catch { }
+        return null;
+    }
 
     private static PolicyConfig LoadConfig()
     {

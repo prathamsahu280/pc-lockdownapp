@@ -2,6 +2,7 @@ using System.Diagnostics.Eventing.Reader;
 using System.Runtime.Versioning;
 using System.Xml.Linq;
 using DesignerLockdown.Common;
+using DesignerLockdown.Service.Enforcers;
 using Microsoft.Extensions.Hosting;
 
 namespace DesignerLockdown.Service;
@@ -32,7 +33,10 @@ public sealed class DeletionAuditor : BackgroundService
             try
             {
                 var cfg = _store.Current;
-                if (cfg.Enforcement && cfg.Protection.BlockDeletion && cfg.Protection.ProtectedFolders.Count > 0)
+                // Gate on the COMPUTED folder set, not the explicit list — with "Protect all drives" the
+                // explicit list is empty, and this used to silently never run (no blocked-attempt logging).
+                if (cfg.Enforcement && cfg.Protection.BlockDeletion && !cfg.Protection.LogOnly &&
+                    FileProtectionEnforcer.ComputeProtectedFolders(cfg.Protection).Count > 0)
                     Poll(cfg);
             }
             catch (Exception ex) { _log.Debug($"[DeletionAudit] {ex.Message}"); }
@@ -44,7 +48,7 @@ public sealed class DeletionAuditor : BackgroundService
 
     private void Poll(PolicyConfig cfg)
     {
-        var folders = cfg.Protection.ProtectedFolders
+        var folders = FileProtectionEnforcer.ComputeProtectedFolders(cfg.Protection)
             .Select(f => f.TrimEnd('\\').ToLowerInvariant()).ToList();
 
         // Failed object-access events in the last minute (we poll every 20s; dedupe by record id).
