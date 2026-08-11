@@ -1,0 +1,42 @@
+{
+  "manifest_version": 2,
+  "name": "Workstation Guard",
+  "version": "1.1.0",
+  "description": "Applies workstation policy: blocks file uploads across the web (except allowed sites), locks WhatsApp/Canva/Google accounts. Managed by the owner console.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "workstation-guard@cerebrotech",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["guard.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": ["*://*.google.com/*"],
+      "js": ["google.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "js": ["whatsapp.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://*.canva.com/*"],
+      "js": ["canva.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "properties": {
+    "allowedWhatsAppContact": {
+      "type": "string",
+      "description": "Exact WhatsApp contact name (or number) that may be chatted with. All others are blocked."
+    },
+    "whatsAppBlockAccountSwitch": {
+      "type": "boolean",
+      "description": "Hide logout / link-a-device so the WhatsApp account can't be switched."
+    },
+    "canvaHideShare": {
+      "type": "boolean",
+      "description": "Hide Canva's Share button (downloads still work)."
+    },
+    "canvaBlockAccountSwitch": {
+      "type": "boolean",
+      "description": "Hide Canva account menu / logout so the account can't be switched."
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Workstation Guard",
+  "version": "1.0.0",
+  "description": "Applies workstation policy to WhatsApp Web and Canva (managed by the owner console).",
+  "minimum_chrome_version": "110",
+  "permissions": ["storage"],
+  "storage": {
+    "managed_schema": "managed_schema.json"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "js": ["whatsapp.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://*.canva.com/*"],
+      "js": ["canva.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ]
+}

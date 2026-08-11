@@ -1,0 +1,135 @@
+==========================================================
+  DesignerLockdown - COMMANDS CHEAT SHEET
+==========================================================
+
+EASIEST WAY: just double-click these files. No typing needed.
+
+   1-INSTALL.bat           First-time install on a new PC.
+                           Asks for the designer's email/password and
+                           YOUR master password, does a safe test run
+                           first, then asks before going live.
+
+   2-UPDATE.bat            Install a newer version over an existing one.
+                           Keeps all your settings. Shows VERIFY lines
+                           proving the new files really got installed.
+
+   3-EMERGENCY-UNLOCK.bat  Panic button. Makes the PC normal again
+                           (stops the app, restores internet). Settings
+                           are kept, nothing is deleted.
+
+They ask for administrator permission automatically - click Yes.
+
+
+==========================================================
+  IF YOU EVER GET STUCK AT THE LOCK SCREEN
+==========================================================
+
+You have THREE ways in. You never need to reset the PC.
+
+   1. Log in with an ADMIN account.
+      The lock screen never appears for administrators.
+
+   2. At the lock screen, hold  T + H + O  at the same time.
+      It switches to "Emergency disable" - type your MASTER
+      password, press Enter, and protection turns off.
+
+   3. Safe Mode (the app does not run there):
+      At the lock screen press Ctrl+Alt+Delete, click the power
+      icon, hold SHIFT and click Restart, then:
+      Troubleshoot > Advanced options > Startup Settings >
+      Restart > press 4.
+      Then run 3-EMERGENCY-UNLOCK.bat
+
+
+==========================================================
+  MANUAL COMMANDS (if you prefer typing)
+==========================================================
+
+Open PowerShell as Administrator:
+   Start menu > type "powershell" > right-click "Windows PowerShell"
+   > "Run as administrator" > Yes
+
+Then "cd" to the folder you extracted, for example:
+
+   cd C:\DesignerLockdown
+
+--- Always run this first after copying a new zip ---------
+
+   Get-ChildItem -Recurse | Unblock-File
+   Set-ExecutionPolicy Bypass -Scope Process -Force
+
+--- FIRST-TIME INSTALL ------------------------------------
+
+Test run (changes nothing - check the log afterwards):
+
+   .\install.ps1 -DesignerEmail designer@shop.com -DesignerPassword 'their-pw' -MasterPassword 'YOUR-BACKUP-PW' -DryRunPolicy
+
+Go live (same command, WITHOUT -DryRunPolicy):
+
+   .\install.ps1 -DesignerEmail designer@shop.com -DesignerPassword 'their-pw' -MasterPassword 'YOUR-BACKUP-PW'
+
+--- UPDATE AN EXISTING INSTALL ----------------------------
+
+   .\update.ps1
+
+   Keeps every setting. Watch for these two lines:
+       VERIFY service exe : REPLACED
+       VERIFY gate exe    : REPLACED
+   If the gate says "unchanged" but you expected a fix, sign the
+   designer out (or reboot) and run it again.
+
+   Change/add a login at the same time:
+   .\update.ps1 -DesignerEmail new@shop.com -DesignerPassword 'new-pw'
+
+--- TURN EVERYTHING OFF / UNINSTALL -----------------------
+
+   .\revert-all.ps1        Undo all changes, remove the app.
+   .\uninstall.ps1         Uninstall (runs the revert first).
+
+--- USEFUL CHECKS -----------------------------------------
+
+See if the service is running:
+   Get-Service DesignerLockdownSvc
+
+Read the log (what the app is doing):
+   Get-Content C:\ProgramData\DesignerLockdown\logs\service.log -Tail 40
+
+See only blocked/suspicious activity:
+   Get-Content C:\ProgramData\DesignerLockdown\logs\audit.jsonl -Tail 30
+
+Read the login screen's own log:
+   Get-Content "$env:LOCALAPPDATA\DesignerLockdown\gate.log" -Tail 20
+
+
+==========================================================
+  IMPORTANT FILE LOCATIONS
+==========================================================
+
+  Installed app     C:\Program Files\DesignerLockdown
+  Settings + logs   C:\ProgramData\DesignerLockdown
+  Settings file     C:\ProgramData\DesignerLockdown\config\policy.json
+  Owner Console     Desktop shortcut "Owner Console" (needs admin)
+
+  NOTE: Settings live in ProgramData, NOT in the app folder.
+  Copying or replacing the app folder does NOT reset your
+  passwords or settings.
+
+
+==========================================================
+  AFTER INSTALLING - FINISH IN THE OWNER CONSOLE
+==========================================================
+
+Open "Owner Console" from the desktop (needs admin), then:
+
+  Who can log in  - add people, set the master password
+  File safety     - set the designer's Windows account name,
+                    tick "Protect all drives", turn deletion
+                    protection on
+  Websites        - choose "Open web (recommended)"
+  WhatsApp+Canva  - turn on browser lock and
+                    "Block sending / attaching files",
+                    set the approved Google account
+  Home            - press "Turn protection ON"
+
+Then test as the designer: sign into their standard account and
+check the login screen appears and works.

@@ -1,0 +1,56 @@
+# ---- secrets / signing material (NEVER commit) ----
+deploy/extension-key/
+*.pem
+*.pfx
+*.p12
+*.snk
+*.key
+*.cer
+*.crt
+
+# ---- local tooling / assistant state ----
+.claude/
+.vscode/
+.idea/
+.vs/
+
+# ---- internal notes (not for publication) ----
+HANDOFF.md
+
+# ---- build output ----
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+*.user
+*.suo
+*.cache
+project.lock.json
+artifacts/
+
+# ---- packaged output ----
+*.zip
+DesignerLockdown-dist.zip
+dist/
+
+# ---- runtime logs / captured machine data ----
+*.log
+service.log.txt
+logs/
+*.jsonl
+
+# ---- deployed policy (contains password hashes + machine config) ----
+policy.json
+
+# ---- OS noise ----
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ---- signed extension artifact (sign your own; see README) ----
+*.xpi
+
+# ---- client-facing proposals / brochures ----
+*.pdf
