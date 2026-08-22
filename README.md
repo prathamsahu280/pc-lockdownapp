@@ -131,6 +131,12 @@ don't deploy it.
 
 ## Install
 
+> **Prebuilt package:** a ready-to-deploy build is committed under [`release/`](release/), split into
+> three parts because GitHub rejects files over 100 MB. Rejoin them first — see
+> [`release/README.md`](release/README.md). You can also build it yourself with
+> `deploy\publish.ps1 -NoSign -Zip`.
+
+
 1. Copy the release package to the target PC and **extract it** (e.g. to `C:\DesignerLockdown`).
 2. Double-click **`1-INSTALL.bat`** and approve the administrator prompt.
 

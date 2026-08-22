@@ -15,7 +15,7 @@ deploy/extension-key/
 .vs/
 
 # ---- internal notes (not for publication) ----
-HANDOFF.md
+# HANDOFF.md  (now tracked - needed for machine handoff)
 
 # ---- build output ----
 bin/
@@ -55,3 +55,7 @@ desktop.ini
 
 # ---- client-facing proposals / brochures ----
 *.pdf
+
+# ---- release package, split into <100MB parts (GitHub hard-rejects >100MB files) ----
+!release/
+!release/*
